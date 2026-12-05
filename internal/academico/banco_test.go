@@ -313,3 +313,32 @@ func TestInserirTodosPropagaErro(t *testing.T) {
 		t.Errorf("erro sem matrícula: %v", err)
 	}
 }
+
+// O limite total vale também para a inserção individual: sem isso o índice
+// passaria de 20.000 alunos e o arquivo salvo não poderia ser carregado de volta.
+func TestInserirRespeitaLimiteTotal(t *testing.T) {
+	b := novoBanco(t, 3)
+	for i := 0; i < TotalMax/GerarMax; i++ {
+		if _, err := b.Gerar(GerarMax, ModoSequencial); err != nil {
+			t.Fatalf("gerar: %v", err)
+		}
+	}
+	_, err := b.Inserir(Aluno{Matricula: 1, Nome: "Ana", Curso: "Direito"})
+	var ev *ErroValidacao
+	if !errors.As(err, &ev) {
+		t.Fatalf("esperava ErroValidacao ao passar do limite, veio %v", err)
+	}
+	if !strings.Contains(ev.Mensagem, "20.000") {
+		t.Fatalf("mensagem sem o limite: %q", ev.Mensagem)
+	}
+	if b.arvore.Quantidade() != TotalMax {
+		t.Fatalf("quantidade mudou: %d", b.arvore.Quantidade())
+	}
+	arquivo, err := b.Exportar()
+	if err != nil {
+		t.Fatalf("exportar: %v", err)
+	}
+	if _, err := b.Importar(arquivo); err != nil {
+		t.Fatalf("o índice cheio deve poder ser salvo e carregado de volta: %v", err)
+	}
+}

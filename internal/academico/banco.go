@@ -70,6 +70,9 @@ func (b *BancoDeDados) Inserir(a Aluno) (Resultado, error) {
 	if err != nil {
 		return Resultado{}, err
 	}
+	if b.arvore.Quantidade() >= TotalMax {
+		return Resultado{}, erroValidacao("Limite de %s alunos atingido: remova algum aluno antes de inserir outro.", milhar(TotalMax))
+	}
 	if err := b.arvore.Inserir(a.Matricula, a); err != nil {
 		return b.resultado("A matrícula %d já existe.", a.Matricula),
 			fmt.Errorf("matrícula %d: %w", a.Matricula, err)
