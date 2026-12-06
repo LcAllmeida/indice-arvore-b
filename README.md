@@ -9,7 +9,7 @@ Trabalho Final N3 (Atividade 30) da disciplina ESW416 Estrutura de Dados II, Uni
 ## Integrantes
 
 - Lucas Ribeiro de Almeida Marques
-- Matheus Bessa
+- Matheus Henrique Bessa Oliveira
 
 ## Como executar
 
