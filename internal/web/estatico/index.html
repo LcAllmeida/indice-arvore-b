@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0f" media="(prefers-color-scheme: dark)">
+<title>Simulador de índice Árvore B</title>
+<script>
+(function () {
+  var tema = null;
+  try { tema = localStorage.getItem("tema"); } catch (e) { tema = null; }
+  if (tema === "light") { tema = "claro"; }
+  if (tema === "dark") { tema = "escuro"; }
+  if (tema !== "claro" && tema !== "escuro") {
+    tema = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+  }
+  document.documentElement.setAttribute("data-tema", tema);
+})();
+</script>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="avisos">
+  <div class="regiao-aviso" role="status" aria-live="polite">
+    <div id="aviso" class="aviso ok" hidden>
+      <span class="aviso-icone" aria-hidden="true">✓</span>
+      <span id="aviso-texto" class="aviso-texto"></span>
+    </div>
+  </div>
+  <div class="regiao-aviso" role="alert">
+    <div id="aviso-erro" class="aviso erro" hidden>
+      <span class="aviso-icone" aria-hidden="true">!</span>
+      <span id="aviso-erro-texto" class="aviso-texto"></span>
+      <button type="button" id="aviso-fechar" class="icone" aria-label="Fechar aviso" title="Fechar aviso">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="painel">
+    <div class="painel-topo">
+      <h1><span translate="no">Índice Árvore B</span></h1>
+      <button type="button" id="botao-tema" class="icone" aria-label="Alternar tema claro e escuro" title="Alternar tema">
+        <svg class="icone-lua" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icone-sol" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <p class="ajuda">Simulador de índice de banco de dados. Cada aluno (matrícula, nome, curso) é indexado pela matrícula numa <span translate="no">Árvore B</span>. Cada operação mostra, no desenho e no log, as páginas lidas e alteradas.</p>
+
+    <details class="secao" open>
+      <summary><h2 id="titulo-form">Inserir aluno</h2></summary>
+      <form id="form-aluno" class="grupo" autocomplete="off">
+        <label class="campo"><span>Matrícula</span>
+          <input type="number" id="campo-matricula" name="matricula" inputmode="numeric" autocomplete="off" min="1" max="999999999" step="1" required placeholder="ex.: 1001…">
+        </label>
+        <label class="campo"><span>Nome</span>
+          <input type="text" id="campo-nome" name="nome" autocomplete="off" required placeholder="ex.: Maria Silva…">
+        </label>
+        <label class="campo"><span>Curso</span>
+          <input type="text" id="campo-curso" name="curso" autocomplete="off" required placeholder="ex.: Ciência da Computação…">
+        </label>
+        <div class="linha">
+          <button type="submit" id="botao-salvar" class="primario">Inserir aluno</button>
+          <button type="button" id="botao-cancelar-edicao" hidden>Cancelar edição</button>
+        </div>
+      </form>
+    </details>
+
+    <details class="secao" open>
+      <summary><h2>Buscar por matrícula</h2></summary>
+      <form id="form-busca" class="linha base" autocomplete="off">
+        <label class="campo"><span>Matrícula</span>
+          <input type="number" id="campo-busca" name="busca" inputmode="numeric" autocomplete="off" min="1" max="999999999" step="1" required placeholder="ex.: 1001…">
+        </label>
+        <button type="submit">Buscar matrícula</button>
+      </form>
+      <div id="resultado-busca" class="resultado" hidden></div>
+    </details>
+
+    <details class="secao">
+      <summary><h2>Remover por matrícula</h2></summary>
+      <form id="form-remocao" class="linha base" autocomplete="off">
+        <label class="campo"><span>Matrícula</span>
+          <input type="number" id="campo-remocao" name="remocao" inputmode="numeric" autocomplete="off" min="1" max="999999999" step="1" required placeholder="ex.: 1001…">
+        </label>
+        <button type="submit" class="perigo">Remover aluno</button>
+      </form>
+    </details>
+
+    <details class="secao">
+      <summary><h2>Buscar por faixa</h2></summary>
+      <form id="form-faixa" class="linha base" autocomplete="off">
+        <label class="campo"><span>De</span>
+          <input type="number" id="campo-faixa-inicio" name="faixa-inicio" inputmode="numeric" autocomplete="off" min="1" max="999999999" step="1" required placeholder="inicial…">
+        </label>
+        <label class="campo"><span>Até</span>
+          <input type="number" id="campo-faixa-fim" name="faixa-fim" inputmode="numeric" autocomplete="off" min="1" max="999999999" step="1" required placeholder="final…">
+        </label>
+        <button type="submit">Buscar faixa</button>
+      </form>
+    </details>
+
+    <details class="secao">
+      <summary><h2>Grau mínimo (t)</h2></summary>
+      <form id="form-grau" class="linha base" autocomplete="off">
+        <label class="campo"><span>Valor de t</span>
+          <input type="number" id="campo-grau" name="grau" inputmode="numeric" autocomplete="off" min="2" max="10" step="1" required value="3">
+        </label>
+        <button type="submit">Alterar t</button>
+      </form>
+      <p class="ajuda">De 2 a 10. Cada página guarda de t−1 a 2t−1 chaves.</p>
+    </details>
+
+    <details class="secao">
+      <summary><h2>Gerar alunos fictícios</h2></summary>
+      <form id="form-gerar" class="grupo" autocomplete="off">
+        <div class="linha">
+          <label class="campo"><span>Quantidade</span>
+            <input type="number" id="campo-gerar-quantidade" name="quantidade" inputmode="numeric" autocomplete="off" min="1" max="5000" step="1" required value="20">
+          </label>
+          <label class="campo"><span>Modo</span>
+            <select id="campo-gerar-modo" name="modo" autocomplete="off">
+              <option value="aleatorio">Aleatório</option>
+              <option value="sequencial">Sequencial</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit">Gerar alunos</button>
+      </form>
+      <p class="ajuda">De 1 a 5.000 por vez (máximo de 20.000 alunos).</p>
+    </details>
+
+    <details class="secao">
+      <summary><h2>Ferramentas</h2></summary>
+      <div class="coluna">
+        <button type="button" id="botao-verificar">Verificar invariantes</button>
+        <a id="link-salvar" class="botao" href="/api/exportar" download="indice-alunos.json">Salvar índice (JSON)</a>
+        <label class="botao" role="button" tabindex="0" for="arquivo-importar">Carregar índice (JSON)</label>
+        <input type="file" id="arquivo-importar" name="arquivo" accept=".json" hidden>
+        <button type="button" id="botao-limpar" class="perigo">Limpar tudo</button>
+      </div>
+    </details>
+  </aside>
+
+  <main class="principal">
+    <div class="barra" id="barra" role="group" aria-label="Estatísticas do índice">
+      <div class="metrica"><span class="rotulo">Grau (t)</span><b id="est-grau">…</b></div>
+      <div class="metrica"><span class="rotulo">Máx. de chaves</span><b id="est-max">…</b></div>
+      <div class="metrica"><span class="rotulo">Mín. de chaves</span><b id="est-min">…</b></div>
+      <div class="metrica"><span class="rotulo">Altura</span><b id="est-altura">…</b></div>
+      <div class="metrica"><span class="rotulo">Páginas</span><b id="est-paginas">…</b></div>
+      <div class="metrica"><span class="rotulo">Alunos</span><b id="est-quantidade">…</b></div>
+      <div class="metrica"><span class="rotulo">Leituras na última operação</span><b id="est-leituras">0</b></div>
+    </div>
+
+    <section class="cartao">
+      <div class="cabecalho">
+        <h2><span translate="no">Árvore B</span></h2>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="zoom-menos" class="icone" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+          <span id="zoom-valor">100%</span>
+          <button type="button" id="zoom-mais" class="icone" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+          <button type="button" id="zoom-ajustar">Ajustar à tela</button>
+        </div>
+      </div>
+      <p id="aviso-zoom" class="aviso-zoom" hidden>Use o zoom para ver as páginas.</p>
+      <ul class="legenda" aria-label="Legenda de cores">
+        <li><i class="amostra c-verde"></i>Página lida / chave encontrada</li>
+        <li><i class="amostra c-laranja"></i>Divisão (split) / nova raiz</li>
+        <li><i class="amostra c-azul"></i>Empréstimo de irmão</li>
+        <li><i class="amostra c-vermelho"></i>Fusão / redução da altura</li>
+        <li><i class="amostra c-roxo"></i>Inserção, remoção, atualização, predecessor/sucessor</li>
+        <li><i class="amostra c-cinza"></i>Chave não encontrada</li>
+        <li><span class="chave-exemplo">Sublinhada</span>: chave envolvida no passo</li>
+      </ul>
+      <p id="aviso-arvore-grande" class="aviso-zoom" hidden></p>
+      <div id="conteiner-arvore" class="conteiner-arvore">
+        <div id="arvore-mensagem" class="arvore-mensagem" hidden>
+          <p id="arvore-mensagem-texto"></p>
+          <button type="button" id="botao-recarregar" hidden>Tentar de novo</button>
+        </div>
+        <svg id="svg-arvore" role="img" aria-label="Desenho da Árvore B"></svg>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <h2>Log da última operação</h2>
+      <p class="ajuda">Clique num passo para destacar só ele no desenho; clique de novo para voltar ao destaque geral.</p>
+      <ol id="log" class="log"></ol>
+      <p id="log-vazio" class="ajuda">Nenhuma operação realizada ainda.</p>
+    </section>
+
+    <section class="cartao">
+      <div class="cabecalho">
+        <h2>Alunos</h2>
+        <span id="selo-faixa" class="selo" hidden></span>
+        <button type="button" id="botao-voltar-listagem" hidden>Voltar à listagem</button>
+      </div>
+      <div class="rolagem">
+        <table>
+          <thead><tr><th>Matrícula</th><th>Nome</th><th>Curso</th><th>Ações</th></tr></thead>
+          <tbody id="corpo-tabela"></tbody>
+        </table>
+      </div>
+      <p id="nota-faixa" class="ajuda" hidden></p>
+      <p id="tabela-vazia" class="ajuda" hidden>Nenhum aluno para mostrar.</p>
+      <div class="paginacao" id="paginacao">
+        <button type="button" id="pagina-anterior" aria-label="Página anterior">Anterior</button>
+        <span id="pagina-texto">Página 1 de 1</span>
+        <button type="button" id="pagina-proxima" aria-label="Próxima página">Próxima</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dialogo-confirmacao" aria-labelledby="dialogo-texto">
+  <form method="dialog">
+    <p id="dialogo-texto"></p>
+    <div class="linha fim">
+      <button type="button" id="dialogo-cancelar">Cancelar</button>
+      <button type="button" id="dialogo-confirmar" class="primario">Confirmar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
